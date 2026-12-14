@@ -1,0 +1,22 @@
+# Optionnel : rollback manuel depuis l'onglet Actions (bouton "Run workflow")
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Numéro de tag à redéployer (ex. 4)"
+        required: true
+
+env:
+  IMAGE_NAME: 2630762/api-produits
+
+jobs:
+  rollback:
+    runs-on: self-hosted
+    steps:
+      - name: Redéployer l'ancienne version
+        run: |
+          docker pull ${{ env.IMAGE_NAME }}:${{ inputs.tag }}
+          docker rm -f api-produits || true
+          docker run -d --name api-produits --restart unless-stopped -p 8080:8080 ${{ env.IMAGE_NAME }}:${{ inputs.tag }}

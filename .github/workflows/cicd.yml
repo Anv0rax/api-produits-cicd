@@ -1,0 +1,63 @@
+name: CI-CD
+
+on:
+  push:
+    branches: [ main ]
+
+env:
+  IMAGE_NAME: 2630762/api-produits
+
+jobs:
+  # 1) Intégration continue : restaurer, compiler, tester
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restaurer les dépendances
+        run: dotnet restore
+
+      - name: Compiler
+        run: dotnet build --no-restore -c Release
+
+      - name: Tests unitaires
+        run: dotnet test --no-build -c Release
+
+  # 2) Construire et publier l'image sur Docker Hub (seulement si le job précédent réussit)
+  docker:
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ github.run_number }}
+            ${{ env.IMAGE_NAME }}:latest
+
+  # 3) Déploiement sur le serveur Ubuntu (runner self-hosted)
+  deploy:
+    needs: docker
+    runs-on: self-hosted
+    steps:
+      - name: Récupérer la nouvelle image
+        run: docker pull ${{ env.IMAGE_NAME }}:${{ github.run_number }}
+
+      - name: Remplacer l'ancien conteneur
+        run: |
+          docker rm -f api-produits || true
+          docker run -d --name api-produits --restart unless-stopped -p 8080:8080 ${{ env.IMAGE_NAME }}:${{ github.run_number }}
