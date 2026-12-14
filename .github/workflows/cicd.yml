@@ -60,4 +60,4 @@ jobs:
       - name: Remplacer l'ancien conteneur
         run: |
           docker rm -f api-produits || true
-          docker run -d --name api-produits --restart unless-stopped -p 8080:8080 ${{ env.IMAGE_NAME }}:${{ github.run_number }}
+          docker run -d --name api-produits --restart unless-stopped -p 80:8080 ${{ env.IMAGE_NAME }}:${{ github.run_number }}
